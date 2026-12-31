@@ -83,7 +83,11 @@
         liff.login();
         throw new Error("重新登入中");
       }
-      if (!result.ok) throw new Error(result.message || "系統忙碌，請稍後再試");
+      if (!result.ok) {
+        const error = new Error(result.message || "系統忙碌，請稍後再試");
+        error.code = result.error;
+        throw error;
+      }
       return result;
     }
 
@@ -139,6 +143,11 @@
         showMember(member);
       } catch (err) {
         alert(err.message);
+        if (err.code === "NOT_FOUND") {
+          form.elements.phone.value = loginForm.elements.phone.value;
+          form.elements.email.value = loginForm.elements.email.value;
+          showTab("form");
+        }
         button.disabled = false;
       }
     });
