@@ -3,48 +3,101 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>取得 LINE UID</title>
+  <title>會員註冊</title>
   <style>
-    body { font-family: sans-serif; padding: 24px; }
-    #uid { display: block; margin: 12px 0; padding: 12px; background: #f2f2f2; word-break: break-all; }
-    button { padding: 10px 20px; font-size: 16px; }
+    * { box-sizing: border-box; }
+    body { font-family: sans-serif; max-width: 420px; margin: 0 auto; padding: 24px; }
+    label { display: block; margin-bottom: 16px; }
+    input:not([type=checkbox]) { display: block; width: 100%; margin-top: 6px; padding: 10px; font-size: 16px; }
+    button { width: 100%; padding: 12px; font-size: 16px; border: 0; border-radius: 6px; background: #06c755; color: #fff; }
+    button:disabled { opacity: .5; }
   </style>
 </head>
 <body>
   <h2 id="msg">載入中...</h2>
-  <code id="uid" hidden></code>
-  <button id="copy" hidden>複製 UID</button>
+
+  <form id="form" hidden>
+    <label>姓名
+      <input name="name" required maxlength="50" autocomplete="name">
+    </label>
+    <label>手機號碼
+      <input name="phone" type="tel" required pattern="09[0-9]{8}" placeholder="0912345678" autocomplete="tel">
+    </label>
+    <label>Email
+      <input name="email" type="email" required maxlength="100" autocomplete="email">
+    </label>
+    <label>
+      <input name="consent" type="checkbox" required>
+      我同意提供以上資料作為會員服務使用
+    </label>
+    <button type="submit">註冊</button>
+  </form>
 
   <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
   <script>
+    const LIFF_ID = "2013502846-Ys3TAZng";
+    const GAS_URL = "https://script.google.com/macros/s/AKfycbxZQdjjaDi1_HlfnwJO_PpK2lUtfL7ir0JEe6HYuQQXcZLDGjHUaDs7s7pMGi9pYunH/exec";
+
     const msg = document.getElementById("msg");
-    const uid = document.getElementById("uid");
-    const copy = document.getElementById("copy");
+    const form = document.getElementById("form");
+
+    // 不設定 Content-Type，避免 Apps Script 無法處理的 CORS 預檢請求
+    async function callApi(action, data) {
+      const res = await fetch(GAS_URL, {
+        method: "POST",
+        body: JSON.stringify({ action, idToken: liff.getIDToken(), ...data })
+      });
+      const result = await res.json();
+
+      if (result.error === "INVALID_TOKEN") {
+        if (liff.isInClient()) throw new Error("登入已過期，請關閉頁面後重新開啟");
+        liff.logout();
+        liff.login();
+        throw new Error("重新登入中");
+      }
+      if (!result.ok) throw new Error(result.message || "系統忙碌，請稍後再試");
+      return result;
+    }
+
+    function showMember(member) {
+      form.hidden = true;
+      msg.textContent = `${member.name}，您已完成會員註冊`;
+    }
 
     async function main() {
-      await liff.init({ liffId: "2013502846-9hfIZM1D" });
-
-      // 外部瀏覽器尚未登入時，導向 LINE 登入
+      await liff.init({ liffId: LIFF_ID });
       if (!liff.isLoggedIn()) {
         liff.login();
         return;
       }
 
-      const profile = await liff.getProfile();
-      msg.textContent = `你好，${profile.displayName}`;
-      uid.textContent = profile.userId;
-      uid.hidden = false;
-      copy.hidden = false;
-
-      copy.addEventListener("click", async () => {
-        try {
-          await navigator.clipboard.writeText(profile.userId);
-          copy.textContent = "已複製";
-        } catch {
-          copy.textContent = "複製失敗，請長按 UID 複製";
-        }
-      });
+      const { member } = await callApi("check");
+      if (member) {
+        showMember(member);
+      } else {
+        msg.textContent = "會員註冊";
+        form.hidden = false;
+      }
     }
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const button = form.querySelector("button");
+      button.disabled = true;
+      try {
+        const data = Object.fromEntries(new FormData(form));
+        const { member } = await callApi("register", {
+          name: data.name,
+          phone: data.phone,
+          email: data.email,
+          consent: form.consent.checked
+        });
+        showMember(member);
+      } catch (err) {
+        alert(err.message);
+        button.disabled = false;
+      }
+    });
 
     main().catch((err) => {
       msg.textContent = `發生錯誤：${err.message}`;
