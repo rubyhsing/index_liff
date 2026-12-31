@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>我的第一個 LIFF</title>
+</head>
+<body>
+  <h1 id="msg">載入中...</h1>
+  <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+  <script>
+    const msg = document.getElementById("msg");
+    liff.init({
+      liffId: "你的-LIFF-ID",
+      withLoginOnExternalBrowser: true // 用一般瀏覽器開啟時自動登入
+    })
+      .then(async () => {
+        if (!liff.isLoggedIn()) return;
+        const profile = await liff.getProfile();
+        msg.textContent = `你好，${profile.displayName}`;
+      })
+      .catch((err) => {
+        msg.textContent = `初始化失敗：${err.message}`;
+      });
+  </script>
+</body>
+</html>
