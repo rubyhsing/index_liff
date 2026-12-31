@@ -3,25 +3,52 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>我的第一個 LIFF</title>
+  <title>取得 LINE UID</title>
+  <style>
+    body { font-family: sans-serif; padding: 24px; }
+    #uid { display: block; margin: 12px 0; padding: 12px; background: #f2f2f2; word-break: break-all; }
+    button { padding: 10px 20px; font-size: 16px; }
+  </style>
 </head>
 <body>
-  <h1 id="msg">載入中...</h1>
+  <h2 id="msg">載入中...</h2>
+  <code id="uid" hidden></code>
+  <button id="copy" hidden>複製 UID</button>
+
   <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
   <script>
     const msg = document.getElementById("msg");
-    liff.init({
-      liffId: "2013502846-Ys3TAZng",
-      withLoginOnExternalBrowser: true // 用一般瀏覽器開啟時自動登入
-    })
-      .then(async () => {
-        if (!liff.isLoggedIn()) return;
-        const profile = await liff.getProfile();
-        msg.textContent = `你好，${profile.displayName}`;
-      })
-      .catch((err) => {
-        msg.textContent = `初始化失敗：${err.message}`;
+    const uid = document.getElementById("uid");
+    const copy = document.getElementById("copy");
+
+    async function main() {
+      await liff.init({ liffId: "2013502846-Ys3TAZng" });
+
+      // 外部瀏覽器尚未登入時，導向 LINE 登入
+      if (!liff.isLoggedIn()) {
+        liff.login();
+        return;
+      }
+
+      const profile = await liff.getProfile();
+      msg.textContent = `你好，${profile.displayName}`;
+      uid.textContent = profile.userId;
+      uid.hidden = false;
+      copy.hidden = false;
+
+      copy.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(profile.userId);
+          copy.textContent = "已複製";
+        } catch {
+          copy.textContent = "複製失敗，請長按 UID 複製";
+        }
       });
+    }
+
+    main().catch((err) => {
+      msg.textContent = `發生錯誤：${err.message}`;
+    });
   </script>
 </body>
 </html>
